@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BMW Showroom</title>
+  </head>
+  <body>
+        <div id="loader">
+      <div class="logo">BMW</div>
+      <div class="bar"><i id="loaderBar"></i></div>
+      <div id="loaderPct">0%</div>
+    </div>
+    <header id="header">
+      <div class="logo">BMW</div>
+            <nav>
+        <div class="menu">
+          <span>MODELS</span>
+          <div class="dropdown" id="modelsMenu"></div>
+        </div>
+        <div class="menu">
+          <span>M PERFORMANCE</span>
+          <div class="dropdown" id="mMenu"></div>
+        </div>
+        <span>TEST DRIVE</span>
+        <span id="cartLink">CART (<b id="cartCount">0</b>)</span>
+      </nav>
+    </header>
+
+    <div id="title">
+      <div class="big">BMW</div>
+      <div class="sub">SHEER DRIVING PLEASURE</div>
+      <div class="mline"><i></i><i></i><i></i></div>
+    </div>
+
+    <div id="labels"></div>
+    <div id="hint">SELECT A CAR TO EXPLORE</div>
+
+    <button id="back">← ALL MODELS</button>
+
+    <aside id="panel">
+      <div class="shape"></div>
+      <div class="in">
+        <div class="row">
+          <div class="k" id="pType"></div>
+          <h2 id="pName"></h2>
+          <div class="pyear" id="pYear"></div>
+        </div>
+        <div class="row">
+          <div class="hr"></div>
+          <div class="k">PRICE (EX-SHOWROOM)</div>
+          <div class="price"><span id="pPrice"></span><small>* indicative</small></div>
+        </div>
+        <div class="row">
+          <div class="hr"></div>
+          <div class="k">COLOURS AVAILABLE</div>
+          <div class="sw" id="swatches"></div>
+          <div class="cname" id="cName"></div>
+        </div>
+        <div class="row btns">
+          <button class="btn primary" id="addCart"><span>ADD TO CART</span></button>
+          <button class="btn ghost" id="testDrive"><span>TEST DRIVE</span></button>
+        </div>
+      </div>
+      
+    </aside>
+
+        <div id="toast"></div>
+
+    <aside id="cart">
+      <div class="cart-head">
+        <h3>YOUR CART</h3>
+        <button id="cartClose" title="Close">✕</button>
+      </div>
+      <div id="cartItems"></div>
+      <div class="cart-empty" id="cartEmpty">Your cart is empty.</div>
+      <button id="cartClear" class="cart-clear">CLEAR CART</button>
+    </aside>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
