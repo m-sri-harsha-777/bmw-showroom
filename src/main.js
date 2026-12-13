@@ -70,7 +70,7 @@ const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerH
 
 // ---------- 4. GLOSSY FLOOR ----------
 const mirror = new Reflector(new THREE.PlaneGeometry(150, 150), {
-  textureWidth: 1024, textureHeight: 576, color: 0x505050,
+  textureWidth: 512, textureHeight: 288, color: 0x505050,
 });
 mirror.rotation.x = -Math.PI / 2;
 scene.add(mirror);
@@ -211,9 +211,26 @@ Promise.all(
       })
     .catch((err) => { setProgress(i, 1); console.warn(`Could not load ${info.file}, skipping it.`, err); })
   )
-).then(() => {
-    loaderEl.classList.add('done');               // fade the loading screen out…
-  setTimeout(() => (introStart = now()), 800);  // …then start the intro once it's gone // all cars ready → start the show
+).then(async () => {
+  // WARM-UP: prepare every car on the graphics card NOW, while the loading screen still hides everything,
+  // so nothing has to be prepared in the middle of the animation.
+  cars.forEach((c) => c && (c.car.visible = true));       // 1) show all cars (hidden ones get skipped)
+
+  await renderer.compileAsync(scene, camera);             // 2) compile all the shader programs
+
+  scene.traverse((obj) => {                               // 3) upload every texture to graphics memory
+    if (!obj.isMesh) return;
+    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    materials.forEach((m) => {
+      Object.values(m).forEach((value) => { if (value && value.isTexture) renderer.initTexture(value); });
+    });
+  });
+
+  composer.render();                                      // 4) draw one frame (nobody sees it)
+  cars.forEach((c, i) => c && (c.car.visible = !ARRIVE[i])); // 5) hide the arriving cars again
+
+  loaderEl.classList.add('done');                         // now fade out the loading screen…
+  setTimeout(() => (introStart = now()), 800);            // …and start the intro
 });
 
 // Put every car where it should be at time t
@@ -480,13 +497,14 @@ async function focusCar(i) {
   // 1) Fly to the car (wait until it's done)
   await tween(2.0, (x) => {
     camera.position.lerpVectors(fromPos, start.pos, x);
-    camera.position.y += Math.sin(viewShift = Math.max(0, x * 2 - 1)); // during the 2nd half of the flight, slide the car left) * 1.2; // a little arc upwards while flying
+    camera.position.y += Math.sin(x * Math.PI) * 1.2; // a little arc upwards while flying
     lookPoint.lerpVectors(fromLook, start.look, x);
     camera.lookAt(lookPoint);
-    panelEl.classList.add('show');
+    viewShift = Math.max(0, x * 2 - 1);               // 2nd half of the flight: slide the car left
   });
+  panelEl.classList.add('show');                      // the spec panel slides in
 
-  // 2) Circle 270° around it, right to left
+  // 2) Circle a full 360° around the car, right to left
   await tween(9.0, (x) => {
     const p = orbitPose(i, PHI_START - x * SPIN);
     camera.position.copy(p.pos);
@@ -498,7 +516,7 @@ async function focusCar(i) {
   controls.enabled = true;
   backBtn.classList.add('show');
 }
-
+ 
 async function goBack() {
   if (selected < 0 || !backBtn.classList.contains('show')) return; // only from the focused view
   backBtn.classList.remove('show');
@@ -533,7 +551,7 @@ function applyAway() {
     if (!c) return;
     const outwards = c.slot.pos.clone().sub(CURVE_CENTRE).setY(0).normalize(); // away from the viewer
     c.car.position.copy(c.slot.pos).addScaledVector(outwards, 12 * (c.away || 0));
-    c.car.position.y = BASE_HEIGHT;            // ← this line was missing: lift the car onto its base
+    c.car.position.y = BASE_HEIGHT;            // lift the car onto its base
     c.slot.base.position.x = c.car.position.x; // the base travels with its car
     c.slot.base.position.z = c.car.position.z;
   });
