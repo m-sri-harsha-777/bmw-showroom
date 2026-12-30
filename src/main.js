@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -13,22 +14,24 @@ import './style.css';
 //  0. YOUR CARS: everything about the lineup starts from this list
 //  turn: if a car faces the wrong way, try Math.PI (180°), Math.PI / 2 or -Math.PI / 2
 // =====================================================================
+// bytes = the size of the model file. It moves the loading bar when the server doesn't report a size.
+// fit = saved [scale, x, y, z]. If you swap in a different model file, delete its fit and bytes.
 // Prices are INDICATIVE placeholders. Check bmw.in before publishing!
 const WHITE = ['Alpine White', '#f2f2f2'];
 const CARS = [
-  { file: '/models/m4.glb', name: 'BMW M4 Competition', type: 'COUPÉ', year: 2025, price: '₹ 1.53 Crore',  m: true,
+  { file: '/models/m4.glb', bytes: 2124652, fit: [100.13665, 0, 0.00994, -0.00154], name: 'BMW M4 Competition', type: 'COUPÉ', year: 2025, price: '₹ 1.53 Crore',  m: true,
     turn: 0, paintMatch: /car_body1|car_hood1|car_bodykit1/i,
     colours: [WHITE, ['Isle of Man Green', '#0f5a3c'], ['São Paulo Yellow', '#f2c200'], ['Portimao Blue', '#1f5fbf'], ['Black Sapphire', '#121418']] },
-  { file: '/models/m8.glb', name: 'BMW M8 Competition', type: 'COUPÉ', year: 2020, price: '₹ 2.44 Crore',  m: true,
+  { file: '/models/m8.glb', bytes: 2460308, fit: [98.62632, 0, 0.00754, 0.00117], name: 'BMW M8 Competition', type: 'COUPÉ', year: 2020, price: '₹ 2.44 Crore',  m: true,
     turn: 0,
     colours: [WHITE, ['Marina Bay Blue', '#1e3f8a'], ['Motegi Red', '#8a1020'], ['Brands Hatch Grey', '#3a3f46'], ['Black Sapphire', '#121418']] },
-  { file: '/models/i8.glb', name: 'BMW i8', type: 'PLUG-IN HYBRID', year: 2020, price: '₹ 2.62 Crore',
+  { file: '/models/i8.glb', bytes: 371832, fit: [0.95993, 0.00008, 0.70189, -0.0389], name: 'BMW i8', type: 'PLUG-IN HYBRID', year: 2020, price: '₹ 2.62 Crore',
     turn: 0,
     colours: [WHITE, ['E-Copper', '#8a4b2a'], ['Sophisto Grey', '#4a4e55'], ['Portimao Blue', '#1f5fbf'], ['Black Sapphire', '#121418']] },
-  { file: '/models/x5m.glb', name: 'BMW X5 M', type: 'SPORTS ACTIVITY VEHICLE', year: 2024, price: '₹ 2.10 Crore',  m: true,
+  { file: '/models/x5m.glb', bytes: 577640, fit: [90.28654, 0, 0.26369, 0.07759], name: 'BMW X5 M', type: 'SPORTS ACTIVITY VEHICLE', year: 2024, price: '₹ 2.10 Crore',  m: true,
     turn: 0,
     colours: [WHITE, ['Marina Bay Blue', '#1d4fa8'], ['Toronto Red', '#9c1520'], ['Manhattan Green', '#4c5a3e'], ['Black Sapphire', '#121418']] },
-  { file: '/models/xm.glb', name: 'BMW XM', type: 'PLUG-IN HYBRID SAV', year: 2024, price: '₹ 2.60 Crore',  m: true,
+  { file: '/models/xm.glb', bytes: 3635060, fit: [0.23976, 0.01467, -0.23975, -0.09672], name: 'BMW XM', type: 'PLUG-IN HYBRID SAV', year: 2024, price: '₹ 2.60 Crore',  m: true,
     turn: Math.PI / 2,
     colours: [WHITE, ['Cape York Green', '#2f4a3a'], ['Toronto Red', '#9c1520'], ['Frozen Grey', '#7d8288'], ['Black Sapphire', '#121418']] },
 ];
@@ -130,6 +133,7 @@ const HEADLIGHT_WORDS = /(^|_)hl(_|$)|headl|lamp|drl|angel|emissive/i;
 const headlights = []; // the hero's headlight materials
 const cars = [];       // filled in as models finish loading
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder); // the car files are compressed, this unpacks them
 
 // Make any model the same size, centred, standing on its tyres, facing +z
 function prepareModel(model, info) {
@@ -156,6 +160,13 @@ function prepareModel(model, info) {
     }
   });
   model.position.y -= tyreBox.isEmpty() ? box.min.y : tyreBox.min.y;
+
+  // A saved size and position wins over the automatic one above
+  if (info.fit) {
+    const [scale, x, y, z] = info.fit;
+    model.scale.setScalar(scale);
+    model.position.set(x, y, z);
+  }
 
   const car = new THREE.Group();
   car.add(model);
@@ -190,7 +201,7 @@ function setProgress(i, p) {
 // Load all 5 at the same time. Promise.all waits until every one has finished (or failed).
 Promise.all(
   CARS.map((info, i) =>
-    loader.loadAsync(info.file, (e) => { if (e.total) setProgress(i, e.loaded / e.total); })
+    loader.loadAsync(info.file, (e) => setProgress(i, Math.min(1, e.loaded / (e.total || info.bytes))))
       .then((gltf) => {
         setProgress(i, 1);
         const car = prepareModel(gltf.scene, info);
@@ -216,7 +227,12 @@ Promise.all(
   // so nothing has to be prepared in the middle of the animation.
   cars.forEach((c) => c && (c.car.visible = true));       // 1) show all cars (hidden ones get skipped)
 
-  await renderer.compileAsync(scene, camera);             // 2) compile all the shader programs
+  // 2) compile all the shader programs. The cars are drawn into the composer's buffer, not straight to the
+  //    screen, so compile for that buffer. Otherwise every program gets built twice.
+  renderer.setRenderTarget(composer.readBuffer);
+  const compiling = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  await compiling;
 
   scene.traverse((obj) => {                               // 3) upload every texture to graphics memory
     if (!obj.isMesh) return;
@@ -761,7 +777,8 @@ function loop() {
   const shiftX = narrow ? 0 : window.innerWidth * 0.18 * viewShift;
   const shiftY = narrow ? window.innerHeight * 0.2 * viewShift : 0;
   camera.setViewOffset(window.innerWidth, window.innerHeight, shiftX, shiftY, window.innerWidth, window.innerHeight);
-  composer.render();
+  // While loading, draw nothing: drawing now would freeze the page until every shader is ready
+  if (running) composer.render();
   placeTitle();
   updateLabels();
 }
